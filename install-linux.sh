@@ -13,7 +13,7 @@ fi
 
 LATEST_TAG=$(curl -s https://api.github.com/repos/hariharanboss/changeit-vpn/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
 if [ -z "$LATEST_TAG" ]; then
-    LATEST_TAG="v1.5.9"
+    LATEST_TAG="v1.6.0"
 fi
 VERSION=${LATEST_TAG#v}
 

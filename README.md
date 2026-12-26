@@ -15,18 +15,18 @@ Visit the official web portal: **[https://hariharanboss.github.io/changeit-vpn/]
 
 ---
 
-## 📥 Direct Downloads (v1.5.9)
+## 📥 Direct Downloads (v1.6.0)
 
 | Platform | Download Link | Description | Architecture |
 | :--- | :--- | :--- | :--- |
-| **Windows (Installer)** | [📥 **ChangeIt-Setup-1.5.9.exe**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-Setup-1.5.9.exe) | **Recommended**: 1-Click setup with desktop & menu shortcuts | Windows x64 |
-| **Windows (Portable)** | [📥 **ChangeIt-v1.5.9-Windows-x64.zip**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-v1.5.9-Windows-x64.zip) | Standalone portable archive — extract & run `ChangeIt.exe` | Windows x64 |
-| **Android (arm64)** | [📥 **ChangeIt-arm64.apk**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-arm64.apk) | **Recommended**: For modern Android phones (v1.5.9) | ARM64 (64-bit) |
-| **Android (Universal)** | [📥 **ChangeIt-Universal.apk**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-Universal.apk) | Compatible with all Android devices (ARM/x86) | Universal |
+| **Windows (Installer)** | [📥 **ChangeIt-Setup-1.6.0.exe**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-Setup-1.6.0.exe) | **Recommended**: 1-Click setup with desktop & menu shortcuts | Windows x64 |
+| **Windows (Portable)** | [📥 **ChangeIt-v1.6.0-Windows-x64.zip**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-v1.6.0-Windows-x64.zip) | Standalone portable archive — extract & run `ChangeIt.exe` | Windows x64 |
+| **Android (arm64)** | [📥 **ChangeIt-arm64.apk**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-arm64.apk) | **Recommended**: For modern Android phones (v1.6.0) | ARM64 (64-bit) |
+| **Android (Universal)** | [📥 **ChangeIt-Universal.apk**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-Universal.apk) | Compatible with all Android devices (ARM/x86) | Universal |
 | **Linux (1-Line Install)** | `curl -fsSL https://raw.githubusercontent.com/hariharanboss/changeit-vpn/main/changeit-desktop/install-linux.sh \| bash` | Automated 1-line installer for all Linux distributions | x86_64 / amd64 |
-| **Linux (Debian / Ubuntu)** | [📥 **ChangeIt-1.5.9-amd64.deb**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-1.5.9-amd64.deb) | Native `.deb` package (Ubuntu, Debian, Mint, Pop!_OS) | x86_64 / amd64 |
-| **Linux (AppImage)** | [📥 **ChangeIt-1.5.9-x86_64.AppImage**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-1.5.9-x86_64.AppImage) | Standalone single-file executable for any Linux distro | x86_64 / amd64 |
-| **Desktop Hot-Patch** | [📥 **app.asar**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/app.asar) | Lightweight (~364 KB) hot-swap update bundle | Cross-platform |
+| **Linux (Debian / Ubuntu)** | [📥 **ChangeIt-1.6.0-amd64.deb**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-1.6.0-amd64.deb) | Native `.deb` package (Ubuntu, Debian, Mint, Pop!_OS) | x86_64 / amd64 |
+| **Linux (AppImage)** | [📥 **ChangeIt-1.6.0-x86_64.AppImage**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-1.6.0-x86_64.AppImage) | Standalone single-file executable for any Linux distro | x86_64 / amd64 |
+| **Desktop Hot-Patch** | [📥 **app.asar**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/app.asar) | Lightweight (~364 KB) hot-swap update bundle | Cross-platform |
 
 ---
 
@@ -90,19 +90,19 @@ Standard VPN protocols fail on institutional firewalls because their signatures 
 ## 💻 Windows Setup
 
 ### Option 1: 1-Click Installer (Recommended)
-1. Download [**ChangeIt-Setup-1.5.9.exe**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-Setup-1.5.9.exe).
+1. Download [**ChangeIt-Setup-1.6.0.exe**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-Setup-1.6.0.exe).
 2. Double-click to install. It installs to your user profile, creates Desktop & Start Menu shortcuts, and launches the app.
 3. Click **Connect**.
 
 ### Option 2: Portable ZIP
-1. Download [**ChangeIt-v1.5.9-Windows-x64.zip**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-v1.5.9-Windows-x64.zip).
+1. Download [**ChangeIt-v1.6.0-Windows-x64.zip**](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-v1.6.0-Windows-x64.zip).
 2. Extract to any folder and run `ChangeIt.exe`.
 
 ---
 
 ## 📱 Mobile Setup (Android)
 
-1. **Install APK**: Download [`ChangeIt-arm64.apk`](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-arm64.apk) (or [`ChangeIt-Universal.apk`](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.5.9/ChangeIt-Universal.apk)) and install it.
+1. **Install APK**: Download [`ChangeIt-arm64.apk`](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-arm64.apk) (or [`ChangeIt-Universal.apk`](https://github.com/hariharanboss/changeit-vpn/releases/download/v1.6.0/ChangeIt-Universal.apk)) and install it.
 2. **Launch & Connect**: Open **ChangeIt**, tap connect, and accept the Android VPN permission prompt on first launch.
 3. **Home Screen Widget & Shortcuts**:
    - Long-press the **ChangeIt** app icon to access quick shortcuts: **Toggle Connection**, **Connect**, **Disconnect**, or **Add Home Widget**.
@@ -121,14 +121,14 @@ curl -fsSL https://raw.githubusercontent.com/hariharanboss/changeit-vpn/main/cha
 
 ### Option 2: Native `.deb` Package (Ubuntu / Debian / Mint)
 ```bash
-sudo apt install ./ChangeIt-1.5.9-amd64.deb
+sudo apt install ./ChangeIt-1.6.0-amd64.deb
 changeit
 ```
 
 ### Option 3: Standalone `.AppImage` (Any Distribution)
 ```bash
-chmod +x ChangeIt-1.5.9-x86_64.AppImage
-./ChangeIt-1.5.9-x86_64.AppImage
+chmod +x ChangeIt-1.6.0-x86_64.AppImage
+./ChangeIt-1.6.0-x86_64.AppImage
 ```
 
 ---

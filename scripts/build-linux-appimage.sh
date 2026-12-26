@@ -3,7 +3,7 @@ set -e
 
 SRC="/mnt/c/Users/dhanusha/Desktop/ChangeIt/changeit-desktop"
 APPDIR="/tmp/ChangeIt.AppDir"
-OUT="$SRC/release/ChangeIt-1.5.9-x86_64.AppImage"
+OUT="$SRC/release/ChangeIt-1.6.0-x86_64.AppImage"
 TOOL="$SRC/bin/appimagetool"
 
 mkdir -p "$SRC/bin"
