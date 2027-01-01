@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell } = require('electron');
 const path = require('path');
-const { spawn, exec, execFile } = require('child_process');
+const { spawn, exec, execFile, execFileSync } = require('child_process');
 const fs = require('fs');
 const https = require('https');
 const http = require('http');
@@ -14,6 +14,7 @@ process.on('uncaughtException', (err) => {
 
 const HTTP_PROXY_PORT = 10809;
 const SOCKS_PROXY_PORT = 10808;
+const XRAY_API_PORT = 10085;
 const PROXY_SERVER = `127.0.0.1:${HTTP_PROXY_PORT}`;
 const PROBE_HOST = 'www.gstatic.com';
 const PROBE_PORT = 443;
@@ -125,19 +126,62 @@ function setSystemProxy(enable) {
   }
 }
 
+function runSyncIgnore(cmd, args, timeout = 2000) {
+  try {
+    execFileSync(cmd, args, { stdio: 'ignore', timeout });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function getKdeWriteCmd() {
+  for (const cmd of ['kwriteconfig6', 'kwriteconfig5']) {
+    if (runSyncIgnore('which', [cmd], 1000)) return cmd;
+  }
+  return null;
+}
+
+function getKdeReadCmd() {
+  for (const cmd of ['kreadconfig6', 'kreadconfig5']) {
+    if (runSyncIgnore('which', [cmd], 1000)) return cmd;
+  }
+  return null;
+}
+
 function setLinuxProxy(enable) {
   const mode = enable ? 'manual' : 'none';
-  try {
-    exec(`gsettings set org.gnome.system.proxy mode '${mode}'`, () => {});
+  const ignoreHosts = "['localhost', '127.0.0.0/8', '::1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']";
+
+  // GNOME / GTK / Ubuntu / Fedora Workstation
+  if (enable) {
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy', 'ignore-hosts', ignoreHosts]);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy', 'use-same-proxy', 'false']);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy.http', 'host', '127.0.0.1']);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy.http', 'port', '10809']);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy.https', 'host', '127.0.0.1']);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy.https', 'port', '10809']);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy.socks', 'host', '127.0.0.1']);
+    runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy.socks', 'port', '10808']);
+  }
+  runSyncIgnore('gsettings', ['set', 'org.gnome.system.proxy', 'mode', mode]);
+
+  // KDE Plasma (Kubuntu, Fedora KDE, Manjaro KDE, SteamOS, etc.)
+  const kwrite = getKdeWriteCmd();
+  if (kwrite) {
     if (enable) {
-      exec("gsettings set org.gnome.system.proxy.http host '127.0.0.1'", () => {});
-      exec("gsettings set org.gnome.system.proxy.http port 10809", () => {});
-      exec("gsettings set org.gnome.system.proxy.https host '127.0.0.1'", () => {});
-      exec("gsettings set org.gnome.system.proxy.https port 10809", () => {});
-      exec("gsettings set org.gnome.system.proxy.socks host '127.0.0.1'", () => {});
-      exec("gsettings set org.gnome.system.proxy.socks port 10808", () => {});
+      runSyncIgnore(kwrite, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'httpProxy', 'http://127.0.0.1:10809']);
+      runSyncIgnore(kwrite, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'httpsProxy', 'http://127.0.0.1:10809']);
+      runSyncIgnore(kwrite, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'socksProxy', 'socks://127.0.0.1:10808']);
+      runSyncIgnore(kwrite, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'NoProxyFor', 'localhost,127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16']);
+      runSyncIgnore(kwrite, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'ProxyType', '1']);
+    } else {
+      runSyncIgnore(kwrite, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'ProxyType', '0']);
     }
-  } catch (_) {}
+    runSyncIgnore('dbus-send', ['--type=signal', '/KIO/Scheduler', 'org.kde.KIO.Scheduler.reparseSlaveConfiguration', 'string:']);
+  }
+
+  logEvent(enable ? 'Linux system proxy enabled -> ' + PROXY_SERVER : 'Linux system proxy disabled');
 }
 
 function setWindowsProxy(enable) {
@@ -228,15 +272,29 @@ async function healStaleProxy() {
     } catch (_) {}
   } else if (process.platform === 'linux') {
     try {
-      exec('gsettings get org.gnome.system.proxy mode', async (err, stdout) => {
-        if (!err && stdout && stdout.includes('manual')) {
-          const listening = await waitForPort(HTTP_PROXY_PORT, 400);
-          if (!listening) {
-            logEvent('Detected stale Linux system proxy; restoring settings');
-            setSystemProxy(false);
-          }
+      let stale = false;
+      try {
+        const mode = execFileSync('gsettings', ['get', 'org.gnome.system.proxy', 'mode'], { encoding: 'utf-8', timeout: 1500 });
+        if (mode && mode.includes('manual')) {
+          const host = execFileSync('gsettings', ['get', 'org.gnome.system.proxy.http', 'host'], { encoding: 'utf-8', timeout: 1500 });
+          if (host && host.includes('127.0.0.1')) stale = true;
         }
-      });
+      } catch (_) {}
+      const kread = getKdeReadCmd();
+      if (!stale && kread) {
+        try {
+          const pType = execFileSync(kread, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'ProxyType'], { encoding: 'utf-8', timeout: 1500 });
+          const hProxy = execFileSync(kread, ['--file', 'kioslaverc', '--group', 'Proxy Settings', '--key', 'httpProxy'], { encoding: 'utf-8', timeout: 1500 });
+          if (pType && pType.trim() === '1' && hProxy && hProxy.includes(PROXY_SERVER)) stale = true;
+        } catch (_) {}
+      }
+      if (stale) {
+        const listening = await waitForPort(HTTP_PROXY_PORT, 400);
+        if (!listening) {
+          logEvent('Detected stale Linux system proxy; restoring settings');
+          setSystemProxy(false);
+        }
+      }
     } catch (_) {}
   }
 }
@@ -299,6 +357,51 @@ function prepareRuntimeConfig(sourceConfigPath) {
     raw.log = raw.log || {};
     raw.log.loglevel = raw.log.loglevel && raw.log.loglevel !== 'none' ? raw.log.loglevel : 'warning';
     raw.log.error = path.join(logDir, 'xray-error.log');
+
+    // Enable Xray Stats API for real bandwidth telemetry
+    raw.stats = raw.stats || {};
+    raw.api = { tag: 'api', services: ['StatsService'] };
+    raw.policy = {
+      system: {
+        statsOutboundUplink: true,
+        statsOutboundDownlink: true
+      }
+    };
+    raw.inbounds = Array.isArray(raw.inbounds) ? raw.inbounds : [];
+    if (!raw.inbounds.some((ib) => ib.tag === 'api-in')) {
+      raw.inbounds.push({
+        tag: 'api-in',
+        port: XRAY_API_PORT,
+        listen: '127.0.0.1',
+        protocol: 'dokodemo-door',
+        settings: { address: '127.0.0.1' }
+      });
+    }
+    raw.routing = raw.routing || {};
+    raw.routing.rules = Array.isArray(raw.routing.rules) ? raw.routing.rules : [];
+    if (!raw.routing.rules.some((r) => Array.isArray(r.inboundTag) && r.inboundTag.includes('api-in'))) {
+      raw.routing.rules.unshift({
+        type: 'field',
+        inboundTag: ['api-in'],
+        outboundTag: 'api'
+      });
+    }
+
+    // Apply low-latency TLS/TCP + Mux tuning on proxy outbound
+    const proxyOb = Array.isArray(raw.outbounds) ? raw.outbounds.find((o) => o.tag === 'proxy') : null;
+    if (proxyOb) {
+      proxyOb.streamSettings = proxyOb.streamSettings || {};
+      proxyOb.streamSettings.tlsSettings = proxyOb.streamSettings.tlsSettings || {
+        alpn: ['http/1.1'],
+        fingerprint: 'chrome'
+      };
+      proxyOb.streamSettings.sockopt = proxyOb.streamSettings.sockopt || {
+        tcpNoDelay: true,
+        tcpKeepAliveInterval: 15
+      };
+      proxyOb.mux = proxyOb.mux || { enabled: true, concurrency: 8 };
+    }
+
     const runtimePath = path.join(logDir, 'config.runtime.json');
     fs.writeFileSync(runtimePath, JSON.stringify(raw, null, 2), 'utf-8');
     return { path: runtimePath, error: null };
@@ -310,10 +413,13 @@ function prepareRuntimeConfig(sourceConfigPath) {
 function mapSpawnError(err) {
   if (!err) return 'Could not start the tunnel engine.';
   if (err.code === 'ENOENT') {
-    return 'Tunnel engine missing: bin\\xray\\xray.exe was not found. Re-extract the full ChangeIt ZIP (do not copy only ChangeIt.exe).';
+    const binRel = process.platform === 'win32' ? 'bin\\xray\\xray.exe' : 'bin/xray/xray';
+    return `Tunnel engine missing: ${binRel} was not found. Reinstall or re-extract ChangeIt.`;
   }
   if (err.code === 'EACCES' || err.code === 'EPERM') {
-    return 'Windows or antivirus blocked xray.exe. Add an exclusion for the ChangeIt folder in Windows Security, then retry.';
+    return process.platform === 'win32'
+      ? 'Windows or antivirus blocked xray.exe. Add an exclusion for the ChangeIt folder in Windows Security, then retry.'
+      : 'Permission denied executing xray binary. Check executable permissions on bin/xray/xray.';
   }
   return `Could not start the tunnel engine (${err.code || err.message}).`;
 }
@@ -338,8 +444,8 @@ function stopXray(forceAll = false) {
   if (xrayProcess) {
     const pid = xrayProcess.pid;
     xrayProcess._changeitIntentional = true;
-    try { xrayProcess.kill(); } catch (_) {}
-    if (forceAll && pid) {
+    try { xrayProcess.kill(forceAll ? 'SIGKILL' : 'SIGTERM'); } catch (_) {}
+    if (forceAll && pid && process.platform === 'win32') {
       // Kill only the tree we launched; never other vendors' xray.exe copies.
       exec(`taskkill /F /T /PID ${pid}`, () => {});
     }
@@ -535,7 +641,7 @@ function createTray() {
       label: 'Quit ChangeIt',
       click: () => {
         isQuitting = true;
-        setWindowsProxy(false);
+        setSystemProxy(false);
         stopXray(true);
         setTimeout(() => app.quit(), 300);
       }
@@ -580,7 +686,14 @@ function getXrayPaths() {
       }
       const localCfg = path.join(p, 'config.local.json');
       const stdCfg = path.join(p, 'config.json');
-      const activeCfg = fs.existsSync(localCfg) ? localCfg : stdCfg;
+      const bundledCfg = fs.existsSync(localCfg) ? localCfg : stdCfg;
+      const userCfg = path.join(app.getPath('userData'), 'config.local.json');
+      let activeCfg = bundledCfg;
+      try {
+        if (fs.existsSync(userCfg) && (!fs.existsSync(bundledCfg) || fs.statSync(userCfg).mtimeMs > fs.statSync(bundledCfg).mtimeMs)) {
+          activeCfg = userCfg;
+        }
+      } catch (_) {}
 
       return {
         xrayExe: fullPath,
@@ -645,9 +758,21 @@ function generateXrayConfig(node) {
         streamSettings: {
           network: 'ws',
           security: 'tls',
+          tlsSettings: {
+            alpn: ['http/1.1'],
+            fingerprint: 'chrome'
+          },
           wsSettings: {
             path: node.path || '/tunnel'
+          },
+          sockopt: {
+            tcpNoDelay: true,
+            tcpKeepAliveInterval: 15
           }
+        },
+        mux: {
+          enabled: true,
+          concurrency: 8
         }
       },
       {
@@ -700,8 +825,18 @@ async function fetchRemoteNodes() {
             if (paths) {
               const activeNode = parsed.nodes[0];
               const generatedCfg = generateXrayConfig(activeNode);
-              const localCfgPath = path.join(paths.cwd, 'config.local.json');
-              fs.writeFileSync(localCfgPath, JSON.stringify(generatedCfg, null, 2), 'utf-8');
+              const cfgJson = JSON.stringify(generatedCfg, null, 2);
+              let wrote = false;
+              try {
+                fs.writeFileSync(path.join(paths.cwd, 'config.local.json'), cfgJson, 'utf-8');
+                wrote = true;
+              } catch (_) {}
+              if (!wrote) {
+                try {
+                  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+                  fs.writeFileSync(path.join(app.getPath('userData'), 'config.local.json'), cfgJson, 'utf-8');
+                } catch (_) {}
+              }
             }
             return resolve(parsed.nodes);
           }
@@ -919,6 +1054,40 @@ ipcMain.handle('vpn:disconnect', async () => {
   return { status: 'disconnected' };
 });
 
+let statsQueryInFlight = false;
+ipcMain.handle('vpn:stats', async () => {
+  if (!tunnelActive || !xrayProcess || statsQueryInFlight) {
+    return null;
+  }
+  const paths = getXrayPaths();
+  if (!paths) return null;
+  statsQueryInFlight = true;
+  return new Promise((resolve) => {
+    execFile(
+      paths.xrayExe,
+      ['api', 'statsquery', `--server=127.0.0.1:${XRAY_API_PORT}`],
+      { cwd: paths.cwd, windowsHide: true, timeout: 1500 },
+      (err, stdout) => {
+        statsQueryInFlight = false;
+        if (err || !stdout) return resolve(null);
+        try {
+          const parsed = JSON.parse(stdout);
+          const list = Array.isArray(parsed.stat) ? parsed.stat : [];
+          let uplink = 0;
+          let downlink = 0;
+          for (const item of list) {
+            if (item.name === 'outbound>>>proxy>>>traffic>>>uplink') uplink = Number(item.value) || 0;
+            if (item.name === 'outbound>>>proxy>>>traffic>>>downlink') downlink = Number(item.value) || 0;
+          }
+          resolve({ uplink, downlink });
+        } catch (_) {
+          resolve(null);
+        }
+      }
+    );
+  });
+});
+
 ipcMain.handle('vpn:diagnose', async () => {
   const listening = await waitForPort(HTTP_PROXY_PORT, 600);
   const probe = listening ? await probeThroughProxy(4000) : { ok: false, detail: 'Proxy port is not listening' };
@@ -947,6 +1116,21 @@ if (!gotSingleInstanceLock) {
       mainWindow.focus();
     }
   });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+    setSystemProxy(false);
+    stopXray(true);
+  });
+
+  const handleSignalExit = () => {
+    isQuitting = true;
+    setSystemProxy(false);
+    stopXray(true);
+    app.exit(0);
+  };
+  process.on('SIGINT', handleSignalExit);
+  process.on('SIGTERM', handleSignalExit);
 
   app.whenReady().then(() => {
     createWindow();

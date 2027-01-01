@@ -202,25 +202,52 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (connectionState !== 'connected') return;
 
-    const interval = setInterval(() => {
-      setTelemetry((prev) => {
-        const dl = parseFloat((Math.random() * 8 + 6.5).toFixed(1)); // in MB/s (MegaBytes)
-        const ul = parseFloat((Math.random() * 2.5 + 1.8).toFixed(1)); // in MB/s (MegaBytes)
-        const jitter = Math.floor(Math.random() * 6 - 3);
+    let prevDown = 0;
+    let prevUp = 0;
+    let lastTs = Date.now();
+    let cancelled = false;
 
-        return {
-          ...prev,
-          downloadSpeedMbps: dl,
-          uploadSpeedMbps: ul,
-          latencyMs: Math.max(12, selectedProfile.ping + jitter),
-          uptimeSeconds: prev.uptimeSeconds + 1,
-          bytesIn: prev.bytesIn + Math.floor(dl * 1024 * 1024),
-          bytesOut: prev.bytesOut + Math.floor(ul * 1024 * 1024),
-        };
-      });
-    }, 1000);
+    const poll = async () => {
+      let downBytes = prevDown;
+      let upBytes = prevUp;
+      if (electron) {
+        try {
+          const stats: { uplink: number; downlink: number } | null = await electron.ipcRenderer.invoke('vpn:stats');
+          if (stats && !cancelled) {
+            downBytes = stats.downlink;
+            upBytes = stats.uplink;
+          }
+        } catch (_) {}
+      }
+      if (cancelled) return;
 
-    return () => clearInterval(interval);
+      const now = Date.now();
+      const dtSec = Math.max(0.2, (now - lastTs) / 1000);
+      const deltaDown = Math.max(0, downBytes - prevDown);
+      const deltaUp = Math.max(0, upBytes - prevUp);
+      prevDown = downBytes;
+      prevUp = upBytes;
+      lastTs = now;
+
+      const dlMBs = deltaDown / (dtSec * 1024 * 1024);
+      const ulMBs = deltaUp / (dtSec * 1024 * 1024);
+
+      setTelemetry((prev) => ({
+        ...prev,
+        downloadSpeedMbps: dlMBs,
+        uploadSpeedMbps: ulMBs,
+        latencyMs: selectedProfile.ping,
+        uptimeSeconds: prev.uptimeSeconds + 1,
+        bytesIn: downBytes,
+        bytesOut: upBytes,
+      }));
+    };
+
+    const interval = setInterval(poll, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, [connectionState, selectedProfile]);
 
   return (

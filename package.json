@@ -1,6 +1,6 @@
 {
   "name": "changeit",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "ChangeIt - Firewall-Resilient Stealth Network Client",
   "author": "hariharanboss <hariharanboss@users.noreply.github.com>",
   "main": "electron/main.js",
@@ -42,6 +42,19 @@
       "category": "Network",
       "synopsis": "Firewall-Resilient Stealth Network Client",
       "description": "ChangeIt VPN client for secure, stealth connectivity."
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
     },
     "files": [
       "dist/**/*",
